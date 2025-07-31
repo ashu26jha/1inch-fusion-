@@ -3,7 +3,7 @@ use borsh::BorshSchema;
 use near_sdk::borsh::{self, BorshDeserialize, BorshSerialize};
 use near_sdk::json_types::Base64VecU8;
 use near_sdk::serde::{Deserialize, Serialize};
-use near_sdk::{env, log, near, NearToken, PanicOnDefault, Promise};
+use near_sdk::PanicOnDefault;
 use schemars::JsonSchema;
 
 // Based on TimelocksLib.sol
@@ -38,7 +38,8 @@ pub struct Immutables {
     pub timelocks: Timelocks,
 }
 
-#[near(contract_state)]
+#[cfg_attr(not(feature = "skip_main"), near(contract_state))]
+#[cfg_attr(feature = "skip_main", allow(dead_code))]
 #[derive(PanicOnDefault)]
 pub struct Contract {
     immutables: Immutables,
@@ -55,6 +56,7 @@ pub enum Event<'a> {
     EscrowCancelled,
 }
 
+#[cfg(not(feature = "skip_main"))]
 #[near]
 impl Contract {
     #[init]
@@ -163,7 +165,7 @@ impl Contract {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "skip_main")))]
 mod tests {
     use super::*;
     use near_sdk::test_utils::{accounts, VMContextBuilder};

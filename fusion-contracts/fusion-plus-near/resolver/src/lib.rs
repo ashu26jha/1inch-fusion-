@@ -1,8 +1,9 @@
-use near_sdk::json_types::Base64VecU8;
 use near_sdk::serde::Serialize;
 use near_sdk::{env, near, AccountId, Gas, NearToken, PanicOnDefault, Promise};
 
 use escrow::Immutables;
+
+const ESCROW_WASM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/escrow.wasm"));
 
 /// Gas attached to the initialization call of the dst escrow contract (50 Tgas).
 const GAS_FOR_INIT: Gas = Gas::from_tgas(50);
@@ -37,12 +38,7 @@ impl ResolverContract {
     /// * The caller must attach enough deposit to cover storage staking for the new account.
     ///   The entire attached deposit will be forwarded to the new account’s balance.
     #[payable]
-    pub fn deploy_dst(
-        &mut self,
-        dst_account_id: AccountId,
-        wasm_code: Base64VecU8,
-        immutables: Immutables,
-    ) -> Promise {
+    pub fn deploy_dst(&mut self, dst_account_id: AccountId, immutables: Immutables) -> Promise {
         self.assert_owner();
 
         let deposit: NearToken = env::attached_deposit();
@@ -52,7 +48,7 @@ impl ResolverContract {
         let promise = Promise::new(dst_account_id.clone())
             .create_account()
             .transfer(deposit)
-            .deploy_contract(wasm_code.0)
+            .deploy_contract(ESCROW_WASM.to_vec())
             .function_call(
                 "new".to_string(),
                 near_sdk::serde_json::to_vec(&immutables).expect("Failed to serialize params"),
@@ -157,10 +153,7 @@ mod tests {
             },
         };
 
-        // Base64-encoded empty vector simulates WASM binary.
-        let wasm_code = Base64VecU8(vec![]);
-
         // The promise returned is not executed in unit tests, but we can ensure it is created.
-        resolver.deploy_dst(accounts(4), wasm_code, immutables);
+        resolver.deploy_dst(accounts(4), immutables);
     }
 }

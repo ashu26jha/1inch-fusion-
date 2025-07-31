@@ -1,0 +1,1 @@
+/Users/ashutoshjha/Documents/1inch-fusion-/fusion-contracts/fusion-plus-near/resolver/../escrow/wasm-build/wasm32-unknown-unknown/release/escrow.wasm: /Users/ashutoshjha/Documents/1inch-fusion-/fusion-contracts/fusion-plus-near/escrow/src/lib.rs

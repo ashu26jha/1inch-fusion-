@@ -14,7 +14,7 @@ serde_json = "1.0"
 schemars = { version = "0.8", features = ["derive"] }
 
 [dev-dependencies]
-near-sdk = { version = "5.14", features = ["unit-testing"] }
+near-sdk = { version = "5.1.0", features = ["unit-testing"] }
 near-workspaces = "0.10.0"
 tokio = { version = "1.14.0", features = ["full"] }
 anyhow = "1.0.68"
@@ -25,4 +25,7 @@ opt-level = "z"
 lto = true
 debug = false
 panic = "abort"
-overflow-checks = true 
+overflow-checks = true
+
+[features]
+skip_main = [] 
