@@ -1,5 +1,31 @@
 ## 1inch Fusion+
 
+Important context from discord channel:
+
+```txt
+•⁠  ⁠Relayers are a backend service, they only share orders and secrets
+•⁠  ⁠You can take inspiration from this [link](https://github.com/1inch/limit-order-protocol/blob/master/contracts/extensions/DutchAuctionCalculator.sol
+you can make your own dutch auction with this contract, or deploy your own contract  with it's own dutch auction funcitonality) for dutch auction.
+•⁠  ⁠HTLC: Hashed Timelock Contracts, this logic needs to be build on NON-EVM contracts
+•⁠  ⁠The best starting point is the cross-chain-resolver-example repo, you can start using the SDK afterwards to generate sample quotes with different auctions for you to test with, or you can devise your own auction. 
+•⁠  ⁠You will need your own relayer (like a database storing secrets and orders) and a resolver (some taker to fuflill the orders on the source and destination chains) since the official api only works with supported networks
+
+Some solid explainations:
+
+1.⁠ ⁠A separate Escrow contract is deployed for each fill call. If for one order (for example, for 1000 tokens) fill was called 3 times (for example, for amounts of 500, 200, and 300 tokens), then 3 different Escrow contracts will be created, possibly with different resolvers.
+
+2.⁠ ⁠For multiple swaps verification through a Merkle tree is used, and yes, the number of parts is defined in advance. For example, for 1000 tokens you can set 4 parts of 250 tokens each, and the parts must always be equal. Then the secrets from which the Merkle tree is built will be 5 in total: one for each part plus a final one to cover the remainder. The fill amount does not have to be a multiple of the part size. Thus, for the above example (fills of 500, 200, 300 tokens), secret #2 would be used first, then secret #3, and then secret #5.
+
+3.⁠ ⁠The only restriction imposed by the part sizes for partial fills is that two fills cannot use the same secret. That is, if the order was for 1000 tokens, split into 4 partial parts, and the resolver filled it for 400 tokens (thus using secret #2), the next minimum fill must be at least 101 tokens to use secret #3.
+
+4.⁠ ⁠From the previous point follows the need for an additional secret. Someone could fill an order, say, for 950 tokens, thus using secret #4, leaving only 50 tokens unfilled, and all secrets seem to be used, since secret #4 cannot be reused. Therefore, for a complete fill the last secret is always used, with its index always equal to the number of partial parts plus one.
+
+•⁠  ⁠Technically you are free to deploy an escrow contract outside the factory, but the backend won’t recognize it as escrow since it wasn’t created through limit orders and the factory
+
+•⁠  ⁠Hey @Tanner so 1inch is not expecting us to have a limit order protocol on other chain right ?
+Reply: Correct, if you are working on a non-EVM Fusion+ extension, you will simply create your own version of the escrow logic that uses HTLCs for fund management.
+```
+
 ### Running ETH -> NEAR test
 
 ```bash
