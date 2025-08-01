@@ -1,5 +1,3 @@
 [workspace]
-members = [
-    "escrow",
-    "resolver"
-]
+members = ["resolver", "escrow", "shared"]
+resolver = "2"
