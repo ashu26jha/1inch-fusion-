@@ -1,0 +1,3 @@
+const_a ="""{"dst_account_id":"esc1.resolver-god.testnet","immutables":{"order_hash":"0000000000000000000000000000000000000000000000000000000000000000","hashlock":"2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae","maker":"maker.testnet","taker":"taker.testnet","token":"wrap.testnet","amount":"1000000000000000000000000","safety_deposit":"1000000000000000000000000","timelocks":{"src_chain_finality":10,"src_withdrawal":20,"src_cancellation":30,"src_public_withdrawal":40,"dst_chain_id":"1313161555","dst_withdrawal":50,"dst_cancellation":60,"dst_public_withdrawal":70}}}"""
+
+print(const_a[65:73])
