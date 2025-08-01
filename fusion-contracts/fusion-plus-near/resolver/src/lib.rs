@@ -1,4 +1,5 @@
 use near_sdk::serde::Serialize;
+use near_sdk::serde_json;
 use near_sdk::{env, near, AccountId, Gas, NearToken, PanicOnDefault, Promise, PromiseError};
 use shared_fusion_data::Immutables;
 
@@ -73,7 +74,9 @@ impl ResolverContract {
             .deploy_contract(code.clone())
             .function_call(
                 "new".to_string(),
-                near_sdk::serde_json::to_vec(&immutables).expect("Failed to serialize params"),
+                near_sdk::serde_json::json!({ "immutables": immutables })
+                    .to_string()
+                    .into_bytes(),
                 NearToken::from_yoctonear(0),
                 GAS_FOR_INIT,
             )

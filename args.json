@@ -1,10 +1,10 @@
 {
-  "dst_account_id": "esc1.resolver-god.testnet",
+  "dst_account_id": "esc1.wtf-ash.testnet",
   "immutables": {
     "maker": "maker.testnet",
     "taker": "taker.testnet",
     "token": "wrap.testnet",
-    "amount": "9223372036854775807",
+    "amount": 9223372036854775807,
     "hashlock": [
       92,
       120,
@@ -40,14 +40,14 @@
       120
     ],
     "timelocks": {
-      "dst_chain_id": "1313161555",
-      "dst_withdrawal": "50",
-      "src_withdrawal": "20",
-      "dst_cancellation": "60",
-      "src_cancellation": "30",
-      "src_chain_finality": "10",
-      "dst_public_withdrawal": "70",
-      "src_public_withdrawal": "40"
+      "dst_chain_id": 1313161555,
+      "dst_withdrawal": 50,
+      "src_withdrawal": 20,
+      "dst_cancellation": 60,
+      "src_cancellation": 30,
+      "src_chain_finality": 10,
+      "dst_public_withdrawal": 70,
+      "src_public_withdrawal": 40
     },
     "order_hash": [
       0,
@@ -83,6 +83,6 @@
       0,
       0
     ],
-    "safety_deposit": "9223372036854775807"
+    "safety_deposit": 9223372036854775807
   }
 }
