@@ -36,7 +36,7 @@
       229,
       11,
       62,
-      123
+      123,
       41,
       222,
       146,
@@ -71,7 +71,6 @@
       123
     ],
     "timelocks": {
-      "dst_chain_id": 398,
       "dst_chain_id": 398,
       "dst_withdrawal": 50,
       "src_withdrawal": 20,
