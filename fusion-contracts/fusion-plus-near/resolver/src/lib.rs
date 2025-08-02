@@ -348,11 +348,7 @@ impl ResolverContract {
             .into_string()
             .to_lowercase();
         let hashlock_prefix = &hashlock_str[..std::cmp::min(28, hashlock_str.len())];
-        format!("src-{}.{}", hashlock_prefix, env::current_account_id());
-        let hashlock_str = near_sdk::bs58::encode(&hashlock[..8])
-            .into_string()
-            .to_lowercase();
-        format!("{}.{}", hashlock_str, env::current_account_id())
+        format!("src-{}.{}", hashlock_prefix, env::current_account_id())
     }
 
     // --- Internal helpers ---
