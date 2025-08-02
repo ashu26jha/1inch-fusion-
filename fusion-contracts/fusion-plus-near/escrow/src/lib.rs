@@ -10,6 +10,7 @@ const GAS_FOR_RESOLVE_TRANSFER: Gas = Gas::from_tgas(5);
 
 #[cfg_attr(feature = "contract", near(contract_state))]
 #[derive(PanicOnDefault)]
+#[allow(dead_code)]
 pub struct Contract {
     immutables: Immutables,
     is_withdrawn: bool,
@@ -253,9 +254,10 @@ mod tests {
                 src_withdrawal: 20,
                 src_cancellation: 30,
                 src_public_withdrawal: 40,
+                src_public_cancellation: 50, // Added field
                 dst_chain_id: 137u128,
-                dst_withdrawal,
-                dst_cancellation,
+                dst_withdrawal: dst_withdrawal,
+                dst_cancellation: dst_cancellation,
                 dst_public_withdrawal: 60,
             },
         }

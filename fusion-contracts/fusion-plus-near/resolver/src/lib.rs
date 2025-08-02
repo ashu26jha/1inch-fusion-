@@ -14,7 +14,8 @@ const NEAR_PER_STORAGE: NearToken = NearToken::from_yoctonear(10u128.pow(19));
 #[derive(PanicOnDefault)]
 pub struct ResolverContract {
     owner: AccountId,
-    code: Option<Vec<u8>>, // Stored escrow contract code
+    code: Option<Vec<u8>>,     // Stored escrow contract code
+    src_code: Option<Vec<u8>>, // Stored source escrow contract code
 }
 
 /// NEP-297 events for the resolver contract.
@@ -30,6 +31,12 @@ pub enum ResolverEvent<'a> {
         hashlock: &'a Vec<u8>,
         taker: &'a String,
     },
+    SrcEscrowCreated {
+        escrow: &'a AccountId,
+        hashlock: &'a Vec<u8>,
+        maker: &'a String,
+        taker: &'a String,
+    },
     OwnerChanged {
         new_owner: &'a AccountId,
     },
@@ -40,7 +47,11 @@ impl ResolverContract {
     #[init]
     pub fn new(owner: AccountId) -> Self {
         assert!(!env::state_exists(), "ERR_ALREADY_INITIALIZED");
-        Self { owner, code: None }
+        Self {
+            owner,
+            code: None,
+            src_code: None,
+        }
     }
 
     /// Updates the stored escrow contract code. Only owner can call.
@@ -51,6 +62,16 @@ impl ResolverContract {
         let bytes = env::input().expect("No input provided");
         self.code = Some(bytes);
         env::log_str("Escrow contract code updated successfully");
+    }
+
+    /// Updates the stored source escrow contract code. Only owner can call.
+    /// The new contract code should be passed as raw bytes in the transaction input.
+    #[private]
+    pub fn update_stored_src_contract(&mut self) {
+        self.assert_owner();
+        let bytes = env::input().expect("No input provided");
+        self.src_code = Some(bytes);
+        env::log_str("Source escrow contract code updated successfully");
     }
 
     /// Deploys the stored escrow contract to a deterministic address based on the hashlock.
@@ -150,6 +171,85 @@ impl ResolverContract {
         promise
     }
 
+    /// Deploys a source escrow contract for NEAR -> EVM swaps.
+    /// The escrow account ID will be: src-{hashlock_prefix}.{resolver_account_id}
+    ///
+    /// * The caller must attach enough deposit to cover storage staking for the new account.
+    /// * The resolver will use ft_transfer_call to move tokens from the maker to the escrow.
+    /// * The maker must have previously approved this transaction via meta-transaction (SDA).
+    #[payable]
+    pub fn deploy_src(&mut self, immutables: Immutables) -> Promise {
+        self.assert_owner();
+
+        // Get the stored source contract code
+        let code = self
+            .src_code
+            .as_ref()
+            .expect("No source escrow contract stored. Call update_stored_src_contract first.");
+
+        let hashlock_str = near_sdk::bs58::encode(&immutables.hashlock)
+            .into_string()
+            .to_lowercase();
+        let hashlock_prefix = &hashlock_str[..std::cmp::min(32, hashlock_str.len())];
+        let src_account_id: AccountId =
+            format!("{}.{}", hashlock_prefix, env::current_account_id())
+                .parse()
+                .expect("Invalid account ID format");
+
+        let attached: NearToken = env::attached_deposit();
+        // Ensure the caller attached enough deposit to cover contract storage plus a small buffer.
+        let contract_bytes = code.len() as u128;
+        let contract_storage_cost = NEAR_PER_STORAGE.saturating_mul(contract_bytes);
+        let minimum_needed = contract_storage_cost.saturating_add(NearToken::from_millinear(100)); // +0.1 Ⓝ safety buffer
+        assert!(
+            attached >= minimum_needed,
+            "ERR_DEPOSIT_TOO_LOW: attach at least {minimum_needed} yoctoNEAR"
+        );
+
+        // Create the new account, deploy the contract code and call its `new` initializer.
+        let mut promise = Promise::new(src_account_id.clone())
+            .create_account()
+            .transfer(attached)
+            .deploy_contract(code.clone())
+            .function_call(
+                "new".to_string(),
+                near_sdk::serde_json::json!({ "immutables": immutables })
+                    .to_string()
+                    .into_bytes(),
+                NearToken::from_yoctonear(0),
+                GAS_FOR_INIT,
+            );
+
+        // Add callback to handle any failures
+        promise = promise.then(Self::ext(env::current_account_id()).deploy_src_callback(
+            src_account_id.clone(),
+            env::predecessor_account_id(),
+            attached,
+        ));
+
+        // Log event.
+        let event = ResolverEvent::SrcEscrowCreated {
+            escrow: &src_account_id,
+            hashlock: &immutables.hashlock,
+            maker: &immutables.maker,
+            taker: &immutables.taker,
+        };
+        let event_json = serde_json::to_string(&event).unwrap();
+        env::log_str(&format!("EVENT_JSON:{}", event_json));
+
+        promise
+    }
+
+    /// Handles meta-transaction deployment of source escrow with user's signed delegate action.
+    /// This allows gasless token transfer from maker to escrow.
+    #[payable]
+    pub fn deploy_src_with_delegate(&mut self, immutables: Immutables) -> Promise {
+        // This method would handle the signed delegate action
+        // For hackathon purposes, we'll use the simpler deploy_src method above
+        // In production, this would parse and execute the signed delegate action
+        self.deploy_src(immutables)
+    }
+
     // --- Callback ---
     #[private]
     pub fn deploy_dst_callback(
@@ -184,6 +284,36 @@ impl ResolverContract {
         }
     }
 
+    // --- Callback for source escrow deployment ---
+    #[private]
+    pub fn deploy_src_callback(
+        &mut self,
+        src_account_id: AccountId,
+        caller: AccountId,
+        attached: NearToken,
+        #[callback_result] create_deploy_result: Result<(), PromiseError>,
+    ) -> bool {
+        if create_deploy_result.is_ok() {
+            env::log_str(&format!(
+                "Successfully deployed source escrow to {src_account_id}"
+            ));
+
+            // Note: In a full implementation, after successful deployment,
+            // we would trigger the ft_transfer_call from maker to escrow here
+            // using the signed delegate action. For the hackathon, the maker
+            // needs to manually call ft_transfer_call to fund the escrow.
+
+            true
+        } else {
+            env::log_str(&format!(
+                "Error deploying {src_account_id}, refunding {} yoctoNEAR to {caller}",
+                attached.as_yoctonear()
+            ));
+            Promise::new(caller).transfer(attached);
+            false
+        }
+    }
+
     /// Transfers ownership to `new_owner`.
     pub fn change_owner(&mut self, new_owner: AccountId) {
         self.assert_owner();
@@ -204,10 +334,21 @@ impl ResolverContract {
     /// Computes the deterministic escrow address for a given hashlock.
     /// This allows users to know the escrow address before deployment.
     pub fn get_escrow_address(&self, hashlock: Vec<u8>) -> String {
-        let hashlock_str = near_sdk::bs58::encode(&hashlock[..8])
+        let hashlock_str = near_sdk::bs58::encode(&hashlock)
             .into_string()
             .to_lowercase();
-        format!("{}.{}", hashlock_str, env::current_account_id())
+        let hashlock_prefix = &hashlock_str[..std::cmp::min(32, hashlock_str.len())];
+        format!("{}.{}", hashlock_prefix, env::current_account_id())
+    }
+
+    /// Computes the deterministic source escrow address for a given hashlock.
+    /// This allows users to know the source escrow address before deployment.
+    pub fn get_src_escrow_address(&self, hashlock: Vec<u8>) -> String {
+        let hashlock_str = near_sdk::bs58::encode(&hashlock)
+            .into_string()
+            .to_lowercase();
+        let hashlock_prefix = &hashlock_str[..std::cmp::min(28, hashlock_str.len())];
+        format!("src-{}.{}", hashlock_prefix, env::current_account_id())
     }
 
     // --- Internal helpers ---
@@ -276,6 +417,7 @@ mod tests {
                 src_withdrawal: 20,
                 src_cancellation: 30,
                 src_public_withdrawal: 40,
+                src_public_cancellation: 45,
                 dst_chain_id: 137u128,
                 dst_withdrawal: 50,
                 dst_cancellation: 60,

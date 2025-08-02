@@ -15,6 +15,7 @@ pub struct Timelocks {
     pub src_withdrawal: u32,
     pub src_cancellation: u32,
     pub src_public_withdrawal: u32,
+    pub src_public_cancellation: u32,
     pub dst_chain_id: u128,
     pub dst_withdrawal: u32,
     pub dst_cancellation: u32,
