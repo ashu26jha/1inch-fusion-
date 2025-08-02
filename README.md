@@ -88,4 +88,14 @@ near contract call-function as-transaction usdi.testnet storage_deposit json-arg
 Transfer some funds to resolver:
 ```bash
 near contract call-function as-transaction usdi.testnet ft_transfer json-args '{"receiver_id":"resolver-new-1.testnet","amount":"1000"}' prepaid-gas '100.0 Tgas' attached-deposit '1 yoctoNEAR' sign-as 0xashu.testnet network-config testnet sign-with-keychain send
+
+
+node scripts/signer.js \
+  --account-id wtf-ash.testnet \
+  --private-key "ed25519:
+  --token usdi.testnet \
+  --escrow-id 0xashu.testnet \
+  --amount 1000000 \
+  --out delegate_action.json
+=======
 ```

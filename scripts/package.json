@@ -1,0 +1,11 @@
+{
+  "type": "module",
+  "dependencies": {
+    "@near-js/accounts": "^2.2.4",
+    "@near-js/client": "^2.2.4",
+    "@near-js/providers": "^2.2.4",
+    "@near-js/transactions": "^2.2.4",
+    "bs58": "6.0.0",
+    "near-api-js": "6.2.4"
+  }
+}
