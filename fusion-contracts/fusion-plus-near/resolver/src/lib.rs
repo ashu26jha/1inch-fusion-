@@ -5,6 +5,8 @@ use shared_fusion_data::Immutables;
 
 /// Gas attached to the initialization call of the dst escrow contract (50 Tgas).
 const GAS_FOR_INIT: Gas = Gas::from_tgas(50);
+/// Gas attached to the fungible token transfer call (30 Tgas).
+const GAS_FOR_FT_TRANSFER: Gas = Gas::from_tgas(30);
 /// Cost of 1 byte of storage on NEAR (≈0.01 Ⓝ per KB).
 const NEAR_PER_STORAGE: NearToken = NearToken::from_yoctonear(10u128.pow(19));
 
@@ -20,8 +22,17 @@ pub struct ResolverContract {
 #[serde(crate = "near_sdk::serde", tag = "event", content = "data")]
 #[serde(rename_all = "snake_case")]
 pub enum ResolverEvent<'a> {
-    DeployDst { dst_account_id: &'a AccountId },
-    OwnerChanged { new_owner: &'a AccountId },
+    DeployDst {
+        dst_account_id: &'a AccountId,
+    },
+    DstEscrowCreated {
+        escrow: &'a AccountId,
+        hashlock: &'a Vec<u8>,
+        taker: &'a String,
+    },
+    OwnerChanged {
+        new_owner: &'a AccountId,
+    },
 }
 
 #[near]
@@ -42,13 +53,16 @@ impl ResolverContract {
         env::log_str("Escrow contract code updated successfully");
     }
 
-    /// Deploys the stored escrow contract to `dst_account_id` and initializes it with
-    /// the provided `immutables` data.
+    /// Deploys the stored escrow contract to a deterministic address based on the hashlock.
+    /// The escrow account ID will be: {hashlock_prefix}.{resolver_account_id}
     ///
     /// * The caller must attach enough deposit to cover storage staking for the new account.
     ///   The entire attached deposit will be forwarded to the new account's balance.
+    /// * For fungible token escrows, the caller must first transfer the required tokens to this
+    ///   resolver contract before calling deploy_dst. The resolver will then transfer these tokens
+    ///   to the newly created escrow contract.
     #[payable]
-    pub fn deploy_dst(&mut self, dst_account_id: AccountId, immutables: Immutables) -> Promise {
+    pub fn deploy_dst(&mut self, immutables: Immutables) -> Promise {
         self.assert_owner();
 
         // Get the stored contract code
@@ -56,6 +70,15 @@ impl ResolverContract {
             .code
             .as_ref()
             .expect("No escrow contract stored. Call update_stored_contract first.");
+
+        // Compute deterministic account ID from hashlock
+        // Use base58 encoding of the hashlock prefix for NEAR account naming
+        let hashlock_str = near_sdk::bs58::encode(&immutables.hashlock[..8])
+            .into_string()
+            .to_lowercase();
+        let dst_account_id: AccountId = format!("{}.{}", hashlock_str, env::current_account_id())
+            .parse()
+            .expect("Invalid account ID format");
 
         let attached: NearToken = env::attached_deposit();
         // Ensure the caller attached enough deposit to cover contract storage plus a small buffer.
@@ -68,7 +91,7 @@ impl ResolverContract {
         );
 
         // Create the new account, deploy the contract code and call its `new` initializer.
-        let promise = Promise::new(dst_account_id.clone())
+        let mut promise = Promise::new(dst_account_id.clone())
             .create_account()
             .transfer(attached)
             .deploy_contract(code.clone())
@@ -79,17 +102,44 @@ impl ResolverContract {
                     .into_bytes(),
                 NearToken::from_yoctonear(0),
                 GAS_FOR_INIT,
-            )
-            // Add callback to refund funds in case of failure.
-            .then(Self::ext(env::current_account_id()).deploy_dst_callback(
-                dst_account_id.clone(),
-                env::predecessor_account_id(),
-                attached,
-            ));
+            );
+
+        // If there's a token specified (not NEAR/empty), transfer the tokens to the escrow contract
+        // Note: The resolver must already have these tokens (transferred by the caller beforehand)
+        if !immutables.token.is_empty() {
+            let token_account_id: AccountId =
+                immutables.token.parse().expect("Invalid token account ID");
+
+            // Transfer tokens from this resolver contract to the newly created escrow
+            promise = promise.then(
+                Promise::new(token_account_id).function_call(
+                    "ft_transfer".to_string(),
+                    near_sdk::serde_json::json!({
+                        "receiver_id": dst_account_id.to_string(),
+                        "amount": immutables.amount.to_string(),
+                    })
+                    .to_string()
+                    .into_bytes(),
+                    NearToken::from_yoctonear(1), // 1 yoctoNEAR required for ft_transfer
+                    GAS_FOR_FT_TRANSFER,
+                ),
+            );
+        }
+
+        // Add callback to refund funds in case of failure.
+        promise = promise.then(Self::ext(env::current_account_id()).deploy_dst_callback(
+            dst_account_id.clone(),
+            env::predecessor_account_id(),
+            attached,
+            immutables.token.clone(),
+            immutables.amount,
+        ));
 
         // Log event.
-        let event = ResolverEvent::DeployDst {
-            dst_account_id: &dst_account_id,
+        let event = ResolverEvent::DstEscrowCreated {
+            escrow: &dst_account_id,
+            hashlock: &immutables.hashlock,
+            taker: &immutables.taker,
         };
         let event_json = serde_json::to_string(&event).unwrap();
         env::log_str(&format!("EVENT_JSON:{}", event_json));
@@ -104,6 +154,8 @@ impl ResolverContract {
         dst_account_id: AccountId,
         caller: AccountId,
         attached: NearToken,
+        token: String,
+        _amount: u128,
         #[callback_result] create_deploy_result: Result<(), PromiseError>,
     ) -> bool {
         if create_deploy_result.is_ok() {
@@ -115,6 +167,16 @@ impl ResolverContract {
                 attached.as_yoctonear()
             ));
             Promise::new(caller).transfer(attached);
+
+            // If token transfer failed and tokens were involved, log it
+            // Note: We cannot refund tokens here as we don't have a generic way to handle all token types
+            if !token.is_empty() {
+                env::log_str(&format!(
+                    "Token transfer may have failed. Please check {} tokens balance for resolver and escrow.",
+                    token
+                ));
+            }
+
             false
         }
     }
@@ -134,6 +196,15 @@ impl ResolverContract {
 
     pub fn get_owner(&self) -> AccountId {
         self.owner.clone()
+    }
+
+    /// Computes the deterministic escrow address for a given hashlock.
+    /// This allows users to know the escrow address before deployment.
+    pub fn get_escrow_address(&self, hashlock: Vec<u8>) -> String {
+        let hashlock_str = near_sdk::bs58::encode(&hashlock[..8])
+            .into_string()
+            .to_lowercase();
+        format!("{}.{}", hashlock_str, env::current_account_id())
     }
 
     // --- Internal helpers ---
@@ -210,6 +281,6 @@ mod tests {
         };
 
         // The promise returned is not executed in unit tests, but we can ensure it is created.
-        resolver.deploy_dst(accounts(4), immutables);
+        resolver.deploy_dst(immutables);
     }
 }
