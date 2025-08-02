@@ -1,1 +1,0 @@
-near contract call-function as-transaction usdi.testnet storage_deposit json-args '{"account_id": "81bnmdwseub.resolver-new-1.testnet", "registration_only": true}' prepaid-gas '100.0 Tgas' attached-deposit '1 NEAR' sign-as 0xashu.testnet network-config testnet sign-with-keychain send

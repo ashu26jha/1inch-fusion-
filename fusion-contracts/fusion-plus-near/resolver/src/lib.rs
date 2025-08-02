@@ -73,12 +73,15 @@ impl ResolverContract {
 
         // Compute deterministic account ID from hashlock
         // Use base58 encoding of the entire hashlock for NEAR account naming
+        // Use only the first 32 characters of the base58-encoded hashlock to avoid account name too long
         let hashlock_str = near_sdk::bs58::encode(&immutables.hashlock)
             .into_string()
             .to_lowercase();
-        let dst_account_id: AccountId = format!("{}.{}", hashlock_str, env::current_account_id())
-            .parse()
-            .expect("Invalid account ID format");
+        let hashlock_prefix = &hashlock_str[..std::cmp::min(32, hashlock_str.len())];
+        let dst_account_id: AccountId =
+            format!("{}.{}", hashlock_prefix, env::current_account_id())
+                .parse()
+                .expect("Invalid account ID format");
 
         let attached: NearToken = env::attached_deposit();
         // Ensure the caller attached enough deposit to cover contract storage plus a small buffer.
