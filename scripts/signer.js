@@ -4,10 +4,10 @@ import { JsonRpcProvider } from "@near-js/providers";
 import { actionCreators } from "@near-js/transactions";
 
 const privateKey = "ed25519:";
-const accountId = "wtf-ash.testnet";
+const accountId = "0xashu.testnet";
 const token = "usdi.testnet"; // The FT contract
-const escrowId = "0xashu.testnet"; // The final recipient of tokens
-const amount = "10";
+const escrowId = "3pszxjxfrpq2bje5fbhcp2suscpqxzsz.resolver-new-3.testnet"; // The final recipient of tokens
+const amount = "120";
 
 const privateKeyRelayer = "ed25519:";
 
@@ -36,7 +36,7 @@ async function main() {
   console.log('signedDelegate');
 
   const signerRelayer = getSignerFromPrivateKey(privateKeyRelayer);
-  const relayer = new Account(escrowId, provider, signerRelayer);
+  const relayer = new Account('resolver-new-3.testnet', provider, signerRelayer);
 
   console.log('relayer', relayer);
 

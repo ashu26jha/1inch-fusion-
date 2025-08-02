@@ -1,6 +1,6 @@
 {
   "immutables": {
-    "maker": "wtf-ash.testnet",
+    "maker": "0xashu.testnet",
     "taker": "resolver-new-1.testnet",
     "token": "usdi.testnet",
     "amount": 120,
@@ -46,7 +46,8 @@
       "src_cancellation": 30,
       "src_chain_finality": 10,
       "dst_public_withdrawal": 70,
-      "src_public_withdrawal": 40
+      "src_public_withdrawal": 40,
+      "src_public_cancellation": 50
     },
     "order_hash": [
       0,

@@ -429,4 +429,22 @@ mod tests {
         // The promise returned is not executed in unit tests, but we can ensure it is created.
         resolver.deploy_dst(immutables);
     }
+
+    #[test]
+    fn test_address() {
+        // This is the hashlock for secret "0x29de92d04dd2aea6da0e9595ed8b628ae755d60e200e90299459757ee50b3e7b"
+        let hashlock_array: [u8; 32] = [
+            41, 222, 146, 208, 77, 210, 174, 166, 218, 14, 149, 149, 237, 139, 98, 138, 231, 85,
+            214, 14, 32, 14, 144, 41, 148, 89, 117, 126, 229, 11, 62, 123,
+        ];
+        let hashlock_str = near_sdk::bs58::encode(&hashlock_array)
+            .into_string()
+            .to_lowercase();
+        let hashlock_prefix = &hashlock_str[..std::cmp::min(32, hashlock_str.len())];
+        let dst_account_id: AccountId =
+            format!("{}.{}", hashlock_prefix, env::current_account_id())
+                .parse()
+                .expect("Invalid account ID format");
+        println!("dst_account_id: {:?}", dst_account_id);
+    }
 }
