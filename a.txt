@@ -1,0 +1,49 @@
+Accounts:
+- resolver-new-3.testnet: resolver
+
+
+1. Deploy resolver
+
+near contract deploy resolver-new-3.testnet use-file fusion-contracts/fusion-plus-near/target/near/resolver/resolver.wasm without-init-call network-config testnet sign-with-keychain send
+
+2. For the resolver contract make yourself the owner
+
+near contract call-function as-transaction resolver-new-3.testnet new json-args '{"owner":"resolver-new-3.testnet"}' prepaid-gas '300.0 Tgas' attached-deposit '0 NEAR' sign-as resolver-new-3.testnet network-config testnet sign-with-keychain send
+
+3. Build base64 format for two:
+
+base64 -i fusion-contracts/fusion-plus-near/target/near/escrow/escrow.wasm -o dst_escrow.b64
+base64 -i fusion-contracts/fusion-plus-near/target/near/escrow_src/escrow_src.wasm -o src_escrow.b64
+
+4. Add the base64 to resolver
+
+near call resolver-new-3.testnet update_stored_contract \
+    "$(cat dst_escrow.b64)" \
+    --base64 \
+    --account-id resolver-new-3.testnet \
+    --gas 30000000000000
+
+near call resolver-new-3.testnet update_stored_src_contract \
+    "$(cat src_escrow.b64)" \
+    --base64 \
+    --account-id resolver-new-3.testnet \
+    --gas 30000000000000
+
+
+5. Calculate address and create storage:
+near contract call-function as-transaction usdi.testnet storage_deposit json-args '{"account_id": "3pszxjxfrpq2bje5fbhcp2suscpqxzsz.resolver-new-3.testnet", "registration_only": true}' prepaid-gas '100.0 Tgas' attached-deposit '1 NEAR' sign-as 0xashu.testnet network-config testnet sign-with-keychain send
+
+6. Deploy src escrow
+
+near contract call-function as-transaction resolver-new-3.testnet deploy_src file-args ./args.json prepaid-gas '300.0 Tgas' attached-deposit '2.5 NEAR' sign-as resolver-new-3.testnet network-config testnet sign-with-keychain send
+
+7. Create storage for resolver contract just in case: (Do before if NEAR is dst)
+near contract call-function as-transaction usdi.testnet storage_deposit json-args '{"account_id": "resolver-new-3.testnet", "registration_only": true}' prepaid-gas '100.0 Tgas' attached-deposit '1 NEAR' sign-as 0xashu.testnet network-config testnet sign-with-keychain send
+
+8. Give some tokens to the user if needed, in my case not needed :P
+
+9. Use script/signer.js to take funds from user to escrow which is paid by relayer
+
+10. Now funds are locked with escrow, to release it we need to provide the secret. USE hex_to_base64.py
+
+near call 3pszxjxfrpq2bje5fbhcp2suscpqxzsz.resolver-new-3.testnet withdraw '{"secret": "Q9xJ5wY7x4c35ea6HtVICYk5fYYbPUNkayZz17b1tIU="}' --accountId resolver-new-1.testnet
