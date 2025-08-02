@@ -78,3 +78,14 @@ IMPORTANT: If you changed the escrow contract, re-create with `base64 -i escrow_
 ```bash
 near contract call-function as-transaction <NAME_OF_ACCOUNT> deploy_dst file-args ./args.json prepaid-gas '300.0 Tgas' attached-deposit '2.5 NEAR' sign-as <NAME_OF_ACCOUNT> network-config testnet sign-with-plaintext-private-key <PRIVATE_KEY> send
 ```
+
+Register with storage first:
+
+```bash
+near contract call-function as-transaction usdi.testnet storage_deposit json-args '{"account_id": "resolver-new-1.testnet", "registration_only": true}' prepaid-gas '100.0 Tgas' attached-deposit '1 NEAR' sign-as 0xashu.testnet network-config testnet sign-with-keychain send
+```
+
+Transfer some funds to resolver:
+```bash
+near contract call-function as-transaction usdi.testnet ft_transfer json-args '{"receiver_id":"resolver-new-1.testnet","amount":"1000"}' prepaid-gas '100.0 Tgas' attached-deposit '1 yoctoNEAR' sign-as 0xashu.testnet network-config testnet sign-with-keychain send
+```

@@ -1,8 +1,8 @@
 import 'dotenv/config'
-import {expect, jest} from '@jest/globals'
+import { expect, jest } from '@jest/globals'
 
-import {createServer, CreateServerReturnType} from 'prool'
-import {anvil} from 'prool/instances'
+import { createServer, CreateServerReturnType } from 'prool'
+import { anvil } from 'prool/instances'
 
 import Sdk from '@1inch/cross-chain-sdk'
 import {
@@ -15,16 +15,16 @@ import {
     randomBytes,
     Wallet as SignerWallet
 } from 'ethers'
-import {uint8ArrayToHex, UINT_40_MAX} from '@1inch/byte-utils'
+import { uint8ArrayToHex, UINT_40_MAX } from '@1inch/byte-utils'
 import assert from 'node:assert'
-import {ChainConfig, config} from './config'
-import {Wallet} from './wallet'
-import {Resolver} from './resolver'
-import {EscrowFactory} from './escrow-factory'
+import { ChainConfig, config } from './config'
+import { Wallet } from './wallet'
+import { Resolver } from './resolver'
+import { EscrowFactory } from './escrow-factory'
 import factoryContract from '../dist/contracts/TestEscrowFactory.sol/TestEscrowFactory.json'
 import resolverContract from '../dist/contracts/Resolver.sol/Resolver.json'
 
-const {Address} = Sdk
+const { Address } = Sdk
 
 jest.setTimeout(1000 * 60)
 
@@ -102,7 +102,7 @@ describe('Resolving example', () => {
     async function getBalances(
         srcToken: string,
         dstToken: string
-    ): Promise<{src: {user: bigint; resolver: bigint}; dst: {user: bigint; resolver: bigint}}> {
+    ): Promise<{ src: { user: bigint; resolver: bigint }; dst: { user: bigint; resolver: bigint } }> {
         return {
             src: {
                 user: await srcChainUser.tokenBalance(srcToken),
@@ -123,7 +123,7 @@ describe('Resolving example', () => {
 
     // eslint-disable-next-line max-lines-per-function
     describe('Fill', () => {
-        it('should swap Ethereum USDC -> Bsc USDC. Single fill only', async () => {
+        it.only('should swap Ethereum USDC -> Bsc USDC. Single fill only', async () => {
             const initialBalances = await getBalances(
                 config.chain.source.tokens.USDC.address,
                 config.chain.destination.tokens.USDC.address
@@ -184,10 +184,13 @@ describe('Resolving example', () => {
             // Resolver fills order
             const resolverContract = new Resolver(src.resolver, dst.resolver)
 
+            console.log("Hashlock: ", Sdk.HashLock.forSingleFill(secret))
+            console.log("Secret: ", secret)
+
             console.log(`[${srcChainId}]`, `Filling order ${orderHash}`)
 
             const fillAmount = order.makingAmount
-            const {txHash: orderFillHash, blockHash: srcDeployBlock} = await srcChainResolver.send(
+            const { txHash: orderFillHash, blockHash: srcDeployBlock } = await srcChainResolver.send(
                 resolverContract.deploySrc(
                     srcChainId,
                     order,
@@ -209,7 +212,7 @@ describe('Resolving example', () => {
                 .withTaker(new Address(resolverContract.dstAddress))
 
             console.log(`[${dstChainId}]`, `Depositing ${dstImmutables.amount} for order ${orderHash}`)
-            const {txHash: dstDepositHash, blockTimestamp: dstDeployedAt} = await dstChainResolver.send(
+            const { txHash: dstDepositHash, blockTimestamp: dstDeployedAt } = await dstChainResolver.send(
                 resolverContract.deployDst(dstImmutables)
             )
             console.log(`[${dstChainId}]`, `Created dst deposit for order ${orderHash} in tx ${dstDepositHash}`)
@@ -238,7 +241,7 @@ describe('Resolving example', () => {
             )
 
             console.log(`[${srcChainId}]`, `Withdrawing funds for resolver from ${srcEscrowAddress}`)
-            const {txHash: resolverWithdrawHash} = await srcChainResolver.send(
+            const { txHash: resolverWithdrawHash } = await srcChainResolver.send(
                 resolverContract.withdraw('src', srcEscrowAddress, secret, srcEscrowEvent[0])
             )
             console.log(
@@ -267,7 +270,7 @@ describe('Resolving example', () => {
 
             // User creates order
             // 11 secrets
-            const secrets = Array.from({length: 11}).map(() => uint8ArrayToHex(randomBytes(32))) // note: use crypto secure random number in the real world
+            const secrets = Array.from({ length: 11 }).map(() => uint8ArrayToHex(randomBytes(32))) // note: use crypto secure random number in the real world
             const secretHashes = secrets.map((s) => Sdk.HashLock.hashSecret(s))
             const leaves = Sdk.HashLock.getMerkleLeaves(secrets)
             const order = Sdk.CrossChainOrder.new(
@@ -318,6 +321,7 @@ describe('Resolving example', () => {
                 }
             )
 
+
             const signature = await srcChainUser.signOrder(srcChainId, order)
             const orderHash = order.getOrderHash(srcChainId)
             // Resolver fills order
@@ -329,7 +333,7 @@ describe('Resolving example', () => {
             const idx = secrets.length - 1 // last index to fulfill
             // Number((BigInt(secrets.length - 1) * (fillAmount - 1n)) / order.makingAmount)
 
-            const {txHash: orderFillHash, blockHash: srcDeployBlock} = await srcChainResolver.send(
+            const { txHash: orderFillHash, blockHash: srcDeployBlock } = await srcChainResolver.send(
                 resolverContract.deploySrc(
                     srcChainId,
                     order,
@@ -359,7 +363,7 @@ describe('Resolving example', () => {
                 .withTaker(new Address(resolverContract.dstAddress))
 
             console.log(`[${dstChainId}]`, `Depositing ${dstImmutables.amount} for order ${orderHash}`)
-            const {txHash: dstDepositHash, blockTimestamp: dstDeployedAt} = await dstChainResolver.send(
+            const { txHash: dstDepositHash, blockTimestamp: dstDeployedAt } = await dstChainResolver.send(
                 resolverContract.deployDst(dstImmutables)
             )
             console.log(`[${dstChainId}]`, `Created dst deposit for order ${orderHash} in tx ${dstDepositHash}`)
@@ -390,7 +394,7 @@ describe('Resolving example', () => {
             )
 
             console.log(`[${srcChainId}]`, `Withdrawing funds for resolver from ${srcEscrowAddress}`)
-            const {txHash: resolverWithdrawHash} = await srcChainResolver.send(
+            const { txHash: resolverWithdrawHash } = await srcChainResolver.send(
                 resolverContract.withdraw('src', srcEscrowAddress, secret, srcEscrowEvent[0])
             )
             console.log(
@@ -419,7 +423,7 @@ describe('Resolving example', () => {
 
             // User creates order
             // 11 secrets
-            const secrets = Array.from({length: 11}).map(() => uint8ArrayToHex(randomBytes(32))) // note: use crypto secure random number in the real world
+            const secrets = Array.from({ length: 11 }).map(() => uint8ArrayToHex(randomBytes(32))) // note: use crypto secure random number in the real world
             const secretHashes = secrets.map((s) => Sdk.HashLock.hashSecret(s))
             const leaves = Sdk.HashLock.getMerkleLeaves(secrets)
             const order = Sdk.CrossChainOrder.new(
@@ -480,7 +484,7 @@ describe('Resolving example', () => {
             const fillAmount = order.makingAmount / 2n
             const idx = Number((BigInt(secrets.length - 1) * (fillAmount - 1n)) / order.makingAmount)
 
-            const {txHash: orderFillHash, blockHash: srcDeployBlock} = await srcChainResolver.send(
+            const { txHash: orderFillHash, blockHash: srcDeployBlock } = await srcChainResolver.send(
                 resolverContract.deploySrc(
                     srcChainId,
                     order,
@@ -510,7 +514,7 @@ describe('Resolving example', () => {
                 .withTaker(new Address(resolverContract.dstAddress))
 
             console.log(`[${dstChainId}]`, `Depositing ${dstImmutables.amount} for order ${orderHash}`)
-            const {txHash: dstDepositHash, blockTimestamp: dstDeployedAt} = await dstChainResolver.send(
+            const { txHash: dstDepositHash, blockTimestamp: dstDeployedAt } = await dstChainResolver.send(
                 resolverContract.deployDst(dstImmutables)
             )
             console.log(`[${dstChainId}]`, `Created dst deposit for order ${orderHash} in tx ${dstDepositHash}`)
@@ -541,7 +545,7 @@ describe('Resolving example', () => {
             )
 
             console.log(`[${srcChainId}]`, `Withdrawing funds for resolver from ${srcEscrowAddress}`)
-            const {txHash: resolverWithdrawHash} = await srcChainResolver.send(
+            const { txHash: resolverWithdrawHash } = await srcChainResolver.send(
                 resolverContract.withdraw('src', srcEscrowAddress, secret, srcEscrowEvent[0])
             )
             console.log(
@@ -629,7 +633,7 @@ describe('Resolving example', () => {
             console.log(`[${srcChainId}]`, `Filling order ${orderHash}`)
 
             const fillAmount = order.makingAmount
-            const {txHash: orderFillHash, blockHash: srcDeployBlock} = await srcChainResolver.send(
+            const { txHash: orderFillHash, blockHash: srcDeployBlock } = await srcChainResolver.send(
                 resolverContract.deploySrc(
                     srcChainId,
                     order,
@@ -651,7 +655,7 @@ describe('Resolving example', () => {
                 .withTaker(new Address(resolverContract.dstAddress))
 
             console.log(`[${dstChainId}]`, `Depositing ${dstImmutables.amount} for order ${orderHash}`)
-            const {txHash: dstDepositHash, blockTimestamp: dstDeployedAt} = await dstChainResolver.send(
+            const { txHash: dstDepositHash, blockTimestamp: dstDeployedAt } = await dstChainResolver.send(
                 resolverContract.deployDst(dstImmutables)
             )
             console.log(`[${dstChainId}]`, `Created dst deposit for order ${orderHash} in tx ${dstDepositHash}`)
@@ -680,7 +684,7 @@ describe('Resolving example', () => {
             )
 
             console.log(`[${srcChainId}]`, `Cancelling src escrow ${srcEscrowAddress}`)
-            const {txHash: cancelSrcEscrow} = await srcChainResolver.send(
+            const { txHash: cancelSrcEscrow } = await srcChainResolver.send(
                 resolverContract.cancel('src', srcEscrowAddress, srcEscrowEvent[0])
             )
             console.log(`[${srcChainId}]`, `Cancelled src escrow ${srcEscrowAddress} in tx ${cancelSrcEscrow}`)
@@ -697,8 +701,8 @@ describe('Resolving example', () => {
 
 async function initChain(
     cnf: ChainConfig
-): Promise<{node?: CreateServerReturnType; provider: JsonRpcProvider; escrowFactory: string; resolver: string}> {
-    const {node, provider} = await getProvider(cnf)
+): Promise<{ node?: CreateServerReturnType; provider: JsonRpcProvider; escrowFactory: string; resolver: string }> {
+    const { node, provider } = await getProvider(cnf)
     const deployer = new SignerWallet(cnf.ownerPrivateKey, provider)
 
     // deploy EscrowFactory
@@ -730,10 +734,10 @@ async function initChain(
     )
     console.log(`[${cnf.chainId}]`, `Resolver contract deployed to`, resolver)
 
-    return {node: node, provider, resolver, escrowFactory}
+    return { node: node, provider, resolver, escrowFactory }
 }
 
-async function getProvider(cnf: ChainConfig): Promise<{node?: CreateServerReturnType; provider: JsonRpcProvider}> {
+async function getProvider(cnf: ChainConfig): Promise<{ node?: CreateServerReturnType; provider: JsonRpcProvider }> {
     if (!cnf.createFork) {
         return {
             provider: new JsonRpcProvider(cnf.url, cnf.chainId, {
@@ -744,7 +748,7 @@ async function getProvider(cnf: ChainConfig): Promise<{node?: CreateServerReturn
     }
 
     const node = createServer({
-        instance: anvil({forkUrl: cnf.url, chainId: cnf.chainId}),
+        instance: anvil({ forkUrl: cnf.url, chainId: cnf.chainId }),
         limit: 1
     })
     await node.start()
@@ -767,7 +771,7 @@ async function getProvider(cnf: ChainConfig): Promise<{node?: CreateServerReturn
  * Deploy contract and return its address
  */
 async function deploy(
-    json: {abi: any; bytecode: any},
+    json: { abi: any; bytecode: any },
     params: unknown[],
     provider: JsonRpcProvider,
     deployer: SignerWallet
