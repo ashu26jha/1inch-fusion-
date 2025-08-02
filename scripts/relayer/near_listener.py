@@ -7,9 +7,13 @@ import time
 
 # The account IDs of the contracts you want to listen to
 NEAR_CONTRACTS_TO_LISTEN = [
-    "hello-world.anuj-test.testnet",  # Example resolver contract
-    # Add more contract IDs here
+    "resolver-new-1.testnet",      # Resolver contract for deployments
+    "token.testnet",                   # Token contract for transfer events
+    # Escrow contracts will be monitored dynamically based on deployment events
 ]
+
+# Track deployed escrow contracts
+ESCROW_CONTRACTS = set()
 
 # List of RPC endpoints to try (using only the most reliable ones)
 NEAR_RPC_ENDPOINTS = [
@@ -183,34 +187,137 @@ class NearListener:
 
                                                 # Handle different event types
                                                 event_type = event_data.get("event")
-                                                if event_type == "dst_escrow_created":
-                                                    escrow_address = event_data["data"]["escrow"]
+
+                                                # Handle Resolver Events
+                                                if contract_id == "resolver-new-1.testnet":
+                                                    if event_type == "deploy_dst":
+                                                        dst_account_id = event_data["data"]["dst_account_id"]
+                                                        print(f"🏗️ Deploying destination escrow: {dst_account_id}")
+                                                        ESCROW_CONTRACTS.add(dst_account_id)
+                                                        
+                                                    elif event_type == "dst_escrow_created":
+                                                        escrow = event_data["data"]["escrow"]
+                                                        hashlock = event_data["data"]["hashlock"]
+                                                        taker = event_data["data"]["taker"]
+                                                        
+                                                        print(f"📝 Destination Escrow Created:")
+                                                        print(f"   Address: {escrow}")
+                                                        print(f"   Taker: {taker}")
+                                                        
+                                                        # Register in state manager
+                                                        swap_id = hashlock
+                                                        self.state_manager.register_escrow(swap_id, 'eth', escrow, hashlock)
+                                                        ESCROW_CONTRACTS.add(escrow)
+                                                        
+                                                    elif event_type == "src_escrow_created":
+                                                        escrow = event_data["data"]["escrow"]
+                                                        hashlock = event_data["data"]["hashlock"]
+                                                        maker = event_data["data"]["maker"]
+                                                        taker = event_data["data"]["taker"]
+                                                        
+                                                        print(f"📝 Source Escrow Created:")
+                                                        print(f"   Address: {escrow}")
+                                                        print(f"   Maker: {maker}")
+                                                        print(f"   Taker: {taker}")
+                                                        
+                                                        # Register in state manager
+                                                        swap_id = hashlock
+                                                        self.state_manager.register_escrow(swap_id, 'near', escrow, hashlock)
+                                                        ESCROW_CONTRACTS.add(escrow)
+                                                        
+                                                    elif event_type == "owner_changed":
+                                                        new_owner = event_data["data"]["new_owner"]
+                                                        print(f"👤 Resolver owner changed to: {new_owner}")
+                                                        
+                                                # Handle Escrow Events
+                                                elif contract_id in ESCROW_CONTRACTS:
+                                                    is_source = contract_id.startswith("src-")
+                                                    is_destination = not is_source
+
+                                                # Source Escrow Contract Events
+                                                if event_type == "src_escrow_created" and is_source:
+                                                    escrow = event_data["data"]["escrow"]
                                                     hashlock = event_data["data"]["hashlock"]
+                                                    maker = event_data["data"]["maker"]
                                                     taker = event_data["data"]["taker"]
+                                                    amount = event_data["data"]["amount"]
                                                     
-                                                    # Create or update swap in state manager
-                                                    swap_id = hashlock  # Using hashlock as swap ID
-                                                    self.state_manager.register_escrow(swap_id, 'near', escrow_address, hashlock)
+                                                    print(f"📝 New Source Escrow Created:")
+                                                    print(f"   Address: {escrow}")
+                                                    print(f"   Maker: {maker}")
+                                                    print(f"   Taker: {taker}")
+                                                    print(f"   Amount: {amount}")
+                                                    
+                                                    # Register in state manager
+                                                    swap_id = hashlock
+                                                    self.state_manager.register_escrow(swap_id, 'near', escrow, hashlock)
                                                     
                                                 elif event_type == "escrow_funded":
-                                                    escrow_address = event_data["data"]["escrow"]
-                                                    # Find swap by escrow address and update state
+                                                    sender = event_data["data"]["sender"]
+                                                    amount = event_data["data"]["amount"]
+                                                    escrow_address = contract_id
+                                                    
+                                                    print(f"💰 Escrow Funded:")
+                                                    print(f"   From: {sender}")
+                                                    print(f"   Amount: {amount}")
+                                                    
+                                                    # Update state
                                                     for swap_id, swap in self.state_manager.swaps.items():
                                                         if swap.near_escrow and swap.near_escrow.escrow_address == escrow_address:
                                                             self.state_manager.update_escrow_state(swap_id, 'near', EscrowState.FUNDED)
-                                                            # Check if both escrows are funded
                                                             if self.state_manager.verify_escrow_states(swap_id):
                                                                 print(f"🔄 Both escrows are funded for swap {swap_id}")
                                                             break
                                                             
-                                                elif event_type == "secret_revealed":
-                                                    escrow_address = event_data["data"]["escrow"]
+                                                elif event_type == "withdrawal":
                                                     secret = event_data["data"]["secret"]
-                                                    # Find swap by escrow address
+                                                    escrow_address = contract_id
+                                                    
+                                                    if is_source:
+                                                        print(f"🔑 Secret Revealed in Source Withdrawal:")
+                                                    else:
+                                                        print(f"🔑 Secret Revealed in Destination Withdrawal:")
+                                                    print(f"   Secret: {secret}")
+                                                    print(f"   Escrow: {escrow_address}")
+                                                    
+                                                    # Update state and notify
                                                     for swap_id, swap in self.state_manager.swaps.items():
-                                                        if swap.near_escrow and swap.near_escrow.escrow_address == escrow_address:
-                                                            self.state_manager.update_escrow_state(swap_id, 'near', EscrowState.SECRET_REVEALED)
-                                                            print(f"🔑 Secret revealed for swap {swap_id}: {secret}")
+                                                        escrow_match = (
+                                                            (is_source and swap.near_escrow and 
+                                                             swap.near_escrow.escrow_address == escrow_address) or
+                                                            (is_destination and swap.eth_escrow and 
+                                                             swap.eth_escrow.escrow_address == escrow_address)
+                                                        )
+                                                        if escrow_match:
+                                                            self.state_manager.update_escrow_state(
+                                                                swap_id, 
+                                                                'near' if is_source else 'eth',
+                                                                EscrowState.SECRET_REVEALED
+                                                            )
+                                                            print(f"🔄 Updated state for swap {swap_id}")
+                                                            break
+                                                            
+                                                elif event_type == "escrow_cancelled":
+                                                    escrow_address = contract_id
+                                                    if is_source:
+                                                        print(f"❌ Source Escrow Cancelled: {escrow_address}")
+                                                    else:
+                                                        print(f"❌ Destination Escrow Cancelled: {escrow_address}")
+                                                    
+                                                    # Update state
+                                                    for swap_id, swap in self.state_manager.swaps.items():
+                                                        escrow_match = (
+                                                            (is_source and swap.near_escrow and 
+                                                             swap.near_escrow.escrow_address == escrow_address) or
+                                                            (is_destination and swap.eth_escrow and 
+                                                             swap.eth_escrow.escrow_address == escrow_address)
+                                                        )
+                                                        if escrow_match:
+                                                            self.state_manager.update_escrow_state(
+                                                                swap_id, 
+                                                                'near' if is_source else 'eth',
+                                                                EscrowState.CANCELLED
+                                                            )
                                                             break
                                             except json.JSONDecodeError:
                                                 print("Failed to parse event log:", log)
