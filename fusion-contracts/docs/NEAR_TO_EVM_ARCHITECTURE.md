@@ -36,13 +36,22 @@ The system uses NEAR's Signed Delegate Actions (NEP-366) to enable gasless trans
 └──────┬──────┘     └────────┬────────┘     └──────┬──────┘     └──────┬──────┘
        │                     │                      │                     │
        │ Sign Delegate       │                      │                     │
-       │ Action (offline)    │                      │                     │
+       │ Action (to transfer │                      │                     │
+       │ to resolver)        │                      │                     │
        ├─────────────────────>                      │                     │
        │                     │                      │                     │
        │                     │ Wrap & Submit TX     │                     │
        │                     │ (pays gas)           │                     │
        │                     ├─────────────────────>│                     │
        │                     │                      │                     │
+       │                     │                      │ ft_transfer         │
+       │                     │<─────────────────────┤ (to resolver)      │
+       │                     │                      │                     │
+       │                     │ Deploy Escrow        │                     │
+       │                     ├──────────────────────────────────────────>│
+       │                     │                      │                     │
+       │                     │ Transfer tokens      │                     │
+       │                     ├─────────────────────>│                     │
        │                     │                      │ ft_transfer_call    │
        │                     │                      ├────────────────────>│
        │                     │                      │                     │

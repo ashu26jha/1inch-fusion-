@@ -14,6 +14,7 @@ pub struct Contract {
     immutables: Immutables,
     is_withdrawn: bool,
     is_cancelled: bool,
+    is_funded: bool,
     deployed_at: u32, // Timestamp when escrow was deployed
 }
 
@@ -33,6 +34,10 @@ pub enum Event<'a> {
         secret: &'a Base64VecU8,
     },
     EscrowCancelled,
+    EscrowFunded {
+        sender: &'a AccountId,
+        amount: u128,
+    },
 }
 
 // The actual contract methods are only compiled when the `contract` feature is enabled.
@@ -58,6 +63,7 @@ impl Contract {
             immutables,
             is_withdrawn: false,
             is_cancelled: false,
+            is_funded: false,
             deployed_at,
         }
     }
@@ -82,6 +88,18 @@ impl Contract {
             self.immutables.token,
             "ERR_INVALID_TOKEN"
         );
+
+        // Ensure we haven't already been funded
+        assert!(!self.is_funded, "ERR_ALREADY_FUNDED");
+        self.is_funded = true;
+
+        // Emit funding event
+        let fund_event = Event::EscrowFunded {
+            sender: &sender_id,
+            amount: amount_u128,
+        };
+        let fund_json = serde_json::to_string(&fund_event).unwrap();
+        log!("EVENT_JSON:{}", fund_json);
 
         // Return "0" to indicate we're keeping all tokens
         "0".to_string()

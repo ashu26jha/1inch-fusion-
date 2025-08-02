@@ -17,15 +17,15 @@ async function main() {
   const account = new Account(accountId, provider, signer);
 
   const ftTransferCallAction = actionCreators.functionCall(
-    "ft_transfer",
+    "ft_transfer_call",
     {
       receiver_id: escrowId,
       amount: amount,
       memo: "fusion+ deposit",
       msg: ""
     },
-    BigInt("300000000000000"),   // 300 Tgas
-    BigInt("1")                 // 1 yocto deposit
+    BigInt("300000000000000"),
+    BigInt("1")
   );
 
   const [_, signedDelegate] = await account.createSignedMetaTransaction(

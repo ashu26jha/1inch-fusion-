@@ -31,7 +31,7 @@ const RESOLVER_ACCOUNT_ID = "resolver.testnet";
 const RESOLVER_PRIVATE_KEY = "ed25519:..."; // Resolver's private key
 
 const TOKEN_CONTRACT_ID = "usdc.testnet"; // FT contract
-const SRC_ESCROW_ID = "src-abcdef.resolver.testnet"; // Computed escrow address
+const RESOLVER_ID = RESOLVER_ACCOUNT_ID; // Resolver receives tokens first
 
 // Amount to transfer (with 6 decimals for USDC)
 const AMOUNT = "1000000"; // 1 USDC
@@ -41,14 +41,14 @@ async function createSignedDelegateAction() {
     const makerSigner = await getSignerFromPrivateKey(MAKER_PRIVATE_KEY);
     const makerAccount = new Account(MAKER_ACCOUNT_ID, provider, makerSigner);
 
-    // Build the ft_transfer_call action
-    const ftTransferCallAction = tx.functionCall(
-        "ft_transfer_call",
+    // Build the ft_transfer action to RESOLVER (not escrow!)
+    // This avoids circular dependency - maker doesn't need to know escrow address
+    const ftTransferAction = tx.functionCall(
+        "ft_transfer",
         {
-            receiver_id: SRC_ESCROW_ID,
+            receiver_id: RESOLVER_ID, // Transfer to resolver first!
             amount: AMOUNT,
-            memo: "fusion+ NEAR->EVM deposit",
-            msg: "" // Empty msg for standard transfer
+            memo: "fusion+ NEAR->EVM deposit"
         },
         BigInt("30000000000000"), // 30 Tgas
         BigInt("1") // 1 yoctoNEAR deposit required by NEP-141
@@ -67,7 +67,7 @@ async function createSignedDelegateAction() {
     const delegateAction = {
         senderId: MAKER_ACCOUNT_ID,
         receiverId: TOKEN_CONTRACT_ID,
-        actions: [ftTransferCallAction],
+        actions: [ftTransferAction],
         nonce,
         maxBlockHeight,
         publicKey: await makerSigner.getPublicKey(),

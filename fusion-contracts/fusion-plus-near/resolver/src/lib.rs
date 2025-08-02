@@ -175,8 +175,9 @@ impl ResolverContract {
     /// The escrow account ID will be: src-{hashlock_prefix}.{resolver_account_id}
     ///
     /// * The caller must attach enough deposit to cover storage staking for the new account.
-    /// * The resolver will use ft_transfer_call to move tokens from the maker to the escrow.
-    /// * The maker must have previously approved this transaction via meta-transaction (SDA).
+    /// * After deployment, the maker signs a delegate action (SDA) transferring
+    /// *   the tokens via `ft_transfer_call` directly to this escrow. The resolver
+    /// *   submits that SDA and pays the gas.
     #[payable]
     pub fn deploy_src(&mut self, immutables: Immutables) -> Promise {
         self.assert_owner();
