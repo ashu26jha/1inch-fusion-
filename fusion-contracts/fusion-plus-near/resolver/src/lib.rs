@@ -72,8 +72,8 @@ impl ResolverContract {
             .expect("No escrow contract stored. Call update_stored_contract first.");
 
         // Compute deterministic account ID from hashlock
-        // Use base58 encoding of the hashlock prefix for NEAR account naming
-        let hashlock_str = near_sdk::bs58::encode(&immutables.hashlock[..8])
+        // Use base58 encoding of the entire hashlock for NEAR account naming
+        let hashlock_str = near_sdk::bs58::encode(&immutables.hashlock)
             .into_string()
             .to_lowercase();
         let dst_account_id: AccountId = format!("{}.{}", hashlock_str, env::current_account_id())

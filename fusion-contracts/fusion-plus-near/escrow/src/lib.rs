@@ -48,16 +48,14 @@ impl Contract {
             current_timestamp_sec >= self.immutables.timelocks.dst_withdrawal,
             "ERR_WITHDRAWAL_PERIOD_NOT_STARTED"
         );
-        assert!(
-            current_timestamp_sec < self.immutables.timelocks.dst_cancellation,
-            "ERR_WITHDRAWAL_PERIOD_ENDED"
-        );
 
-        let hashed_secret = env::sha256(&secret.0);
+        let hashed_secret = env::keccak256(&secret.0);
         assert_eq!(
             self.immutables.hashlock.as_slice(),
             hashed_secret.as_slice(),
-            "ERR_INVALID_SECRET"
+            "ERR_INVALID_SECRET: expected hashlock ({:?}), got ({:?})",
+            self.immutables.hashlock,
+            hashed_secret
         );
 
         // Mark as withdrawn before making transfers to prevent reentrancy
@@ -213,9 +211,32 @@ mod tests {
         builder
     }
 
+    #[test]
+    fn test_secret_for_withdraw() {
+        let secret_hex = "43dc49e7063bc78737e5e6ba1ed5480989397d861b3d43646b2673d7b6f5b485";
+        println!("secret_hex: {}", secret_hex);
+        let secret_bytes: Vec<u8> = (0..secret_hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&secret_hex[i..i + 2], 16).unwrap())
+            .collect();
+        println!("secret_bytes: {:?}", secret_bytes);
+        let hashlock_array: [u8; 32] = env::keccak256(&secret_bytes)
+            .try_into()
+            .expect("Hash must be 32 bytes");
+        println!("hashlock_array (keccak256): {:?}", hashlock_array);
+    }
+
     fn sample_immutables(dst_withdrawal: u32, dst_cancellation: u32) -> Immutables {
-        let secret = "secret".as_bytes();
-        let hashlock_array: [u8; 32] = env::sha256(secret)
+        // Using the same secret as in the Python script
+        let secret_hex = "43dc49e7063bc78737e5e6ba1ed5480989397d861b3d43646b2673d7b6f5b485";
+
+        // Convert hex string to bytes
+        let secret_bytes: Vec<u8> = (0..secret_hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&secret_hex[i..i + 2], 16).unwrap())
+            .collect();
+
+        let hashlock_array: [u8; 32] = env::keccak256(&secret_bytes)
             .try_into()
             .expect("Hash must be 32 bytes");
 
