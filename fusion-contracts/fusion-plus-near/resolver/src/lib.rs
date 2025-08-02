@@ -31,12 +31,15 @@ pub enum ResolverEvent<'a> {
         hashlock: &'a Vec<u8>,
         taker: &'a String,
     },
+<<<<<<< HEAD
     SrcEscrowCreated {
         escrow: &'a AccountId,
         hashlock: &'a Vec<u8>,
         maker: &'a String,
         taker: &'a String,
     },
+=======
+>>>>>>> main
     OwnerChanged {
         new_owner: &'a AccountId,
     },
@@ -64,6 +67,7 @@ impl ResolverContract {
         env::log_str("Escrow contract code updated successfully");
     }
 
+<<<<<<< HEAD
     /// Updates the stored source escrow contract code. Only owner can call.
     /// The new contract code should be passed as raw bytes in the transaction input.
     #[private]
@@ -74,6 +78,8 @@ impl ResolverContract {
         env::log_str("Source escrow contract code updated successfully");
     }
 
+=======
+>>>>>>> main
     /// Deploys the stored escrow contract to a deterministic address based on the hashlock.
     /// The escrow account ID will be: {hashlock_prefix}.{resolver_account_id}
     ///
@@ -281,6 +287,7 @@ impl ResolverContract {
                 ));
             }
 
+<<<<<<< HEAD
             false
         }
     }
@@ -311,6 +318,8 @@ impl ResolverContract {
                 attached.as_yoctonear()
             ));
             Promise::new(caller).transfer(attached);
+=======
+>>>>>>> main
             false
         }
     }
@@ -335,6 +344,7 @@ impl ResolverContract {
     /// Computes the deterministic escrow address for a given hashlock.
     /// This allows users to know the escrow address before deployment.
     pub fn get_escrow_address(&self, hashlock: Vec<u8>) -> String {
+<<<<<<< HEAD
         let hashlock_str = near_sdk::bs58::encode(&hashlock)
             .into_string()
             .to_lowercase();
@@ -350,6 +360,12 @@ impl ResolverContract {
             .to_lowercase();
         let hashlock_prefix = &hashlock_str[..std::cmp::min(28, hashlock_str.len())];
         format!("src-{}.{}", hashlock_prefix, env::current_account_id())
+=======
+        let hashlock_str = near_sdk::bs58::encode(&hashlock[..8])
+            .into_string()
+            .to_lowercase();
+        format!("{}.{}", hashlock_str, env::current_account_id())
+>>>>>>> main
     }
 
     // --- Internal helpers ---
@@ -428,6 +444,7 @@ mod tests {
 
         // The promise returned is not executed in unit tests, but we can ensure it is created.
         resolver.deploy_dst(immutables);
+<<<<<<< HEAD
     }
 
     #[test]
@@ -446,5 +463,7 @@ mod tests {
                 .parse()
                 .expect("Invalid account ID format");
         println!("dst_account_id: {:?}", dst_account_id);
+=======
+>>>>>>> main
     }
 }

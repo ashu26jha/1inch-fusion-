@@ -92,9 +92,9 @@ near contract call-function as-transaction usdi.testnet ft_transfer json-args '{
 
 
 node scripts/signer.js \
-  --account-id wtf-ash.testnet \
-  --private-key "ed25519:64KUNtiZ2H2gEDzoM5uEZhwP8ajgFkRmnoeUKpy7trZ23TeLagZHzzqp5enKdo9e4exjKConvKNc2GsJTiYsz6rn" \
-  --token usdi.testnet \
-  --escrow-id 0xashu.testnet \
+  --account-id alice.testnet \
+  --private-key "" \
+  --token usdc.ft-token.testnet \
+  --escrow-id src-escrow.testnet \
   --amount 1000000 \
   --out delegate_action.json
