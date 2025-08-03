@@ -80,9 +80,12 @@ export default function Home() {
   return (
     <div className="font-sans min-h-screen bg-[#02070A] text-white">
       {/* Header */}
-      <header className="flex justify-between items-center px-6 py-4 border-b border-gray-800">
-        <div className="flex items-center gap-8">
-          <h1 className="text-xl font-bold">1inch Fusion</h1>
+      <header className="flex justify-between items-center border-b border-gray-800">
+        <div className="flex items-center ">
+          <div className="flex items-center">
+            <img src="/image.png" alt="Fusion Flow Logo" className="h-18 w-72" />
+            <h1 className="text-xl font-bold mr-14 absolute left-64 -translate-x-1/2">Fusion Flow</h1>
+          </div>
         </div>
         <div className="flex items-center gap-4">
           {error && <div className="text-red-500 text-sm">{error}</div>}
