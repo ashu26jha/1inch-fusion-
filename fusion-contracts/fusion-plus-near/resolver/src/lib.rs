@@ -2,7 +2,7 @@ use near_sdk::serde::Serialize;
 use near_sdk::serde_json;
 use near_sdk::{env, near, AccountId, Gas, NearToken, PanicOnDefault, Promise, PromiseError};
 use shared_fusion_data::Immutables;
-
+use near_sdk::json_types::Base64VecU8;
 /// Gas attached to the initialization call of the dst escrow contract (50 Tgas).
 const GAS_FOR_INIT: Gas = Gas::from_tgas(50);
 /// Gas attached to the fungible token transfer call (30 Tgas).
@@ -57,19 +57,20 @@ impl ResolverContract {
     /// Updates the stored escrow contract code. Only owner can call.
     /// The new contract code should be passed as raw bytes in the transaction input.
     #[private]
-    pub fn update_stored_contract(&mut self) {
+    pub fn update_stored_contract(&mut self, data: Base64VecU8) {
         self.assert_owner();
-        let bytes = env::input().expect("No input provided");
-        self.code = Some(bytes);
+        let wasm_bytes: Vec<u8> = data.0;
+        self.code = Some(wasm_bytes);
+
         env::log_str("Escrow contract code updated successfully");
     }
 
     /// Updates the stored source escrow contract code. Only owner can call.
     /// The new contract code should be passed as raw bytes in the transaction input.
     #[private]
-    pub fn update_stored_src_contract(&mut self) {
+    pub fn update_stored_src_contract(&mut self, data: Base64VecU8) {
         self.assert_owner();
-        let bytes = env::input().expect("No input provided");
+        let bytes: Vec<u8> = data.0;
         self.src_code = Some(bytes);
         env::log_str("Source escrow contract code updated successfully");
     }
