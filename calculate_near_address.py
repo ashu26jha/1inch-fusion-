@@ -25,11 +25,13 @@ def calculate_near_address(secret_seed_hex, resolver_account):
     hashlock_hex = k.hexdigest()
 
     # 3. Encode the entire hashlock (32 bytes) into a Base58 string
-    #    This is the part that becomes the sub-account name
     base58_encoded_hash = base58.b58encode(hashlock_bytes).decode('utf-8')
 
-    # 4. Convert to lowercase to conform to NEAR account ID rules
-    near_sub_account = base58_encoded_hash.lower()
+    # 4. Truncate & lowercase to conform to NEAR sub-account rules
+    #    * Destination escrow (dst) uses first 32 chars
+    #    * Source escrow (src) uses first 28 chars (add "src-" prefix elsewhere)
+    dst_sub_len = 32
+    near_sub_account = base58_encoded_hash[:dst_sub_len].lower()
 
     # 5. Combine with the resolver account to get the final address
     near_address = f"{near_sub_account}.{resolver_account}"
